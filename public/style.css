@@ -49,16 +49,17 @@ a:hover{text-decoration:underline}
 .rail:hover{width:210px;align-items:stretch}
 .rail-logo{width:50px;height:auto;max-height:54px;object-fit:contain;align-self:center;margin:2px auto 12px;transition:width .22s ease}
 .rail:hover .rail-logo{width:170px;max-height:none;margin:4px auto 16px}
-#rail-menu{display:flex;flex-direction:column;gap:8px;flex:1}
-.rail-item{display:flex;align-items:center;gap:12px;border:0;background:transparent;color:var(--secondary);
-  border-radius:var(--pill);padding:6px;min-height:54px;text-align:left;width:100%}
+#rail-menu{display:flex;flex-direction:column;gap:8px;flex:1;width:100%;min-width:0}
+.rail-item{display:flex;align-items:center;justify-content:center;gap:12px;border:0;background:transparent;color:var(--secondary);
+  border-radius:var(--pill);padding:6px;min-height:54px;text-align:left;width:100%;overflow:hidden}
+.rail:hover .rail-item{justify-content:flex-start}
 .rail-icon{flex:0 0 42px;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:var(--indigo)}
 .rail-icon svg{display:block;width:24px;height:24px;stroke:currentColor;stroke-width:2}
 .rail-item.active{color:var(--indigo);font-weight:700}
 .rail-item.active .rail-icon{background:var(--indigo);color:#fff}
 .rail-item:hover{background:#EEF0FF}
-.rail-label{opacity:0;white-space:nowrap;transition:opacity .15s ease}
-.rail:hover .rail-label{opacity:1}
+.rail-label{display:none;white-space:nowrap}
+.rail:hover .rail-label{display:block}
 
 .main{flex:1;min-width:0;padding:24px 24px 90px}
 .page-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:20px}
@@ -136,7 +137,7 @@ select{border:1px solid var(--border);border-radius:var(--pill);padding:10px 14p
   .rail-logo{display:none}
   #rail-menu{flex-direction:row;flex:1;justify-content:space-between}
   .rail-item{width:auto;padding:4px;min-height:0}
-  .rail-label{display:none}
+  .rail-label,.rail:hover .rail-label{display:none}
   .main{padding:18px 14px 100px}
   .grid-top{grid-template-columns:1fr}
   .grid-main{grid-template-columns:1fr}
