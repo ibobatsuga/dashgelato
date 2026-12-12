@@ -263,19 +263,35 @@ function viewDashboard() {
     e.preventDefault(); MENU = "leads"; showApp();
   });
   fitLatest();
+  // Ulangi sesudah layout dan font stabil, supaya tinggi kolom kanan final.
+  requestAnimationFrame(() => requestAnimationFrame(fitLatest));
+  if (document.fonts && document.fonts.ready)
+    document.fonts.ready.then(() => { if (MENU === "dashboard") fitLatest(); });
 }
 
-// Lead Terbaru menyesuaikan tinggi kolom sebelah: baris yang tidak muat
-// disembunyikan, jadi kartu mentok bawah tanpa scroll sendiri.
+// Lead Terbaru wajib habis sejajar dengan kolom kanan: tinggi kartu dikunci
+// sama dengan tinggi intrinsik kolom kanan (jumlah kartu + gap), lalu baris
+// yang melewati batas bawah area tabel disembunyikan. Tanpa kunci tinggi ini
+// baris grid mengikuti kartu Lead Terbaru sendiri dan tidak ada yang terpotong.
 function fitLatest() {
   const wrap = $(".latest-wrap");
-  if (!wrap) return;
+  const card = $(".card-latest");
+  const stack = $(".grid-main .stack");
+  if (!wrap || !card) return;
   const rows = [...wrap.querySelectorAll("tbody tr")];
   rows.forEach((r) => { r.style.display = ""; });
   if (window.innerWidth <= 767) {
+    card.style.height = "";
     rows.forEach((r, i) => { if (i >= 5) r.style.display = "none"; });
+    fitRail();
     return;
   }
+  if (!stack) { fitRail(); return; }
+  const gap = parseFloat(getComputedStyle(stack).rowGap) || 20;
+  const kids = [...stack.children];
+  const stackH = kids.reduce((s, c) => s + c.offsetHeight, 0) +
+    gap * Math.max(0, kids.length - 1);
+  card.style.height = stackH + "px";
   const limit = wrap.getBoundingClientRect().bottom;
   let cut = false;
   rows.forEach((r) => {
@@ -283,8 +299,30 @@ function fitLatest() {
       r.style.display = "none"; cut = true;
     }
   });
+  fitRail();
 }
-window.addEventListener("resize", () => { if (MENU === "dashboard") fitLatest(); });
+
+// Ujung bawah sidebar mentok sejajar ujung bawah konten (kolom kanan),
+// tidak turun lebih jauh. Tinggi rail dibatasi setinggi layar dan tetap
+// sticky; induknya (.shell) berakhir 16px sesudah konten, jadi saat
+// scroll mentok bawah, rail berhenti tepat sejajar ujung konten.
+function fitRail() {
+  const rail = $("#rail");
+  const content = $("#content");
+  if (!rail || !content) return;
+  if (window.innerWidth <= 767) { rail.style.height = ""; return; }
+  const contentBottom = content.getBoundingClientRect().bottom + window.scrollY;
+  const desired = contentBottom - 16;
+  const cap = window.innerHeight - 32;
+  rail.style.height = Math.min(cap, Math.max(640, desired)) + "px";
+}
+let fitRaf = 0;
+window.addEventListener("resize", () => {
+  cancelAnimationFrame(fitRaf);
+  fitRaf = requestAnimationFrame(() => {
+    if (MENU === "dashboard") fitLatest(); else fitRail();
+  });
+});
 
 function viewLeads() {
   const q = leadQuery.toLowerCase();
@@ -383,6 +421,8 @@ function render() {
        "Belum ada lead yang sedang di-follow-up."),
      laporan: viewLaporan, referensi: viewReferensi, instruksi: viewInstruksi,
   }[MENU] || viewDashboard)();
+  fitRail();
+  requestAnimationFrame(fitRail);
 }
 
 $("#logout-btn").addEventListener("click", async () => {
