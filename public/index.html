@@ -7,19 +7,19 @@
 <title>Dashboard AI Agent</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style.css?v=20261213-2">
 </head>
 <body>
 
 <section id="login-view" class="login-wrap" hidden>
-  <form id="login-form" class="login-card">
+  <form id="login-form" class="login-card" novalidate>
     <img class="login-logo" src="/logo.svg" alt="Horison Emerald Timoho">
     <h1 class="login-title">Dashboard AI Agent</h1>
     <p class="login-sub">Masuk untuk memantau pipeline<br>AI S&amp;M Agent dan AI F&amp;B Agent.</p>
     <label>Username<input id="login-username" autocomplete="username" required></label>
-    <label>Password<input id="login-password" type="password" autocomplete="current-password" required></label>
+    <label>Password<span class="password-wrap"><input id="login-password" type="password" autocomplete="current-password" required><button id="toggle-password" class="toggle-password" type="button" aria-label="Tampilkan password" aria-pressed="false"></button></span></label>
     <p id="login-error" class="login-error" hidden></p>
-    <button class="btn-primary" type="submit">Masuk</button>
+    <button id="login-btn" class="btn-primary" type="submit">Masuk</button>
   </form>
 </section>
 
@@ -43,6 +43,6 @@
   </main>
 </div>
 
-<script src="/app.js"></script>
+<script src="/app.js?v=20261213-2"></script>
 </body>
 </html>

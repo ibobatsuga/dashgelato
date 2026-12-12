@@ -25,6 +25,14 @@ a:hover{text-decoration:underline}
 .login-card label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
 .login-card input{border:1px solid var(--border);border-radius:12px;padding:12px 14px;background:#FBFBFF}
 .login-card input:focus{outline:2px solid var(--indigo);outline-offset:1px}
+.password-wrap{position:relative;display:block}
+.password-wrap input{width:100%;box-sizing:border-box;padding-right:46px}
+.toggle-password{position:absolute;right:6px;top:50%;transform:translateY(-50%);
+  width:36px;height:36px;display:flex;align-items:center;justify-content:center;
+  background:none;border:0;border-radius:10px;color:var(--secondary);cursor:pointer;padding:0}
+.toggle-password:hover{color:var(--indigo)}
+.toggle-password:focus-visible{outline:2px solid var(--indigo);outline-offset:1px}
+.toggle-password svg{width:21px;height:21px}
 .login-error{margin:0;color:var(--orange-text);background:var(--orange-bg);
   border-radius:10px;padding:10px 12px;font-size:14px}
 .btn-primary{background:var(--indigo);color:#fff;border:0;border-radius:var(--pill);

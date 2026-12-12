@@ -36,11 +36,70 @@ let DATA = null, USER = null, MENU = "dashboard";
 let leadFilter = "all", leadQuery = "", refFilter = "promo";
 
 async function api(path, opts) {
-  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(body.error || "Terjadi kesalahan");
-  return body;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const r = await fetch(path, { headers: { "Content-Type": "application/json" },
+      signal: ctl.signal, ...opts });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body.error || "Terjadi kesalahan");
+    return body;
+  } catch (ex) {
+    if (ex.name === "AbortError")
+      throw new Error("Koneksi terlalu lama. Periksa internet lalu coba lagi.");
+    if (ex instanceof TypeError)
+      throw new Error("Tidak bisa terhubung ke server. Periksa internet lalu coba lagi.");
+    throw ex;
+  } finally { clearTimeout(timer); }
 }
+
+// Handler login dipasang sedini mungkin, sebelum boot() dan render apa pun,
+// supaya klik Masuk selalu memberi respons terlihat.
+function loginError(msg) {
+  const err = $("#login-error");
+  if (err) { err.textContent = msg; err.hidden = false; }
+}
+window.addEventListener("error", (e) => {
+  if (!$("#login-view").hidden)
+    loginError("Terjadi kesalahan di halaman ini. Muat ulang halaman lalu coba lagi.");
+});
+const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.9 4.2A9.5 9.5 0 0 1 12 4c6.5 0 10 8 10 8a17.6 17.6 0 0 1-3.2 4M6.6 6.6C3.4 8.7 2 12 2 12s3.5 8 10 8c1.5 0 2.9-.4 4.1-1.1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="m3 3 18 18"/></svg>';
+const togglePw = $("#toggle-password");
+togglePw.innerHTML = EYE;
+togglePw.addEventListener("click", () => {
+  const input = $("#login-password");
+  const show = input.type === "password";
+  input.type = show ? "text" : "password";
+  togglePw.innerHTML = show ? EYE_OFF : EYE;
+  togglePw.setAttribute("aria-label", show ? "Sembunyikan password" : "Tampilkan password");
+  togglePw.setAttribute("aria-pressed", String(show));
+  input.focus();
+});
+$("#login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = $("#login-btn");
+  const username = $("#login-username").value.trim();
+  const password = $("#login-password").value;
+  $("#login-error").hidden = true;
+  if (!username || !password) {
+    loginError("Isi username dan password dulu, lalu klik Masuk.");
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = "Memproses...";
+  try {
+    USER = await api("/api/login", { method: "POST",
+      body: JSON.stringify({ username, password }) });
+    DATA = await api("/api/data");
+    showApp();
+  } catch (ex) {
+    loginError(ex.message || "Login gagal. Coba lagi.");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Masuk";
+  }
+});
 
 function showLogin() {
   $("#app-view").hidden = true;
@@ -49,6 +108,7 @@ function showLogin() {
 
 async function boot() {
   document.querySelector('[data-icon="logout"]').innerHTML = icon("logout");
+  showLogin();
   try {
     USER = await api("/api/me");
     DATA = await api("/api/data");
@@ -300,21 +360,6 @@ function render() {
      laporan: viewLaporan, referensi: viewReferensi, instruksi: viewInstruksi,
   }[MENU] || viewDashboard)();
 }
-
-$("#login-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const err = $("#login-error");
-  err.hidden = true;
-  try {
-    USER = await api("/api/login", { method: "POST", body: JSON.stringify({
-      username: $("#login-username").value, password: $("#login-password").value }) });
-    DATA = await api("/api/data");
-    showApp();
-  } catch (ex) {
-    err.textContent = ex.message;
-    err.hidden = false;
-  }
-});
 
 $("#logout-btn").addEventListener("click", async () => {
   await api("/api/logout", { method: "POST", body: "{}" }).catch(() => {});
