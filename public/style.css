@@ -6,6 +6,7 @@
   --radius:20px; --pill:30px;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{color-scheme:light only}
 body{margin:0;background:var(--bg);color:var(--text);
   font-family:"Mona Sans",system-ui,-apple-system,sans-serif;font-size:16px}
