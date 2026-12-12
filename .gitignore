@@ -1,0 +1,5 @@
+# Lead data snapshot and secrets never go to the public repo.
+data/
+.env
+.env.*
+*.local.json
