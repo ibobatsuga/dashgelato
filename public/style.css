@@ -73,7 +73,11 @@ a:hover{text-decoration:underline}
 /* ---------- Cards / grid ---------- */
 .grid{display:grid;gap:20px}
 .grid-top{grid-template-columns:repeat(3,1fr)}
-.grid-main{grid-template-columns:2fr 1fr;align-items:start;margin-top:20px}
+.grid-main{grid-template-columns:2fr 1fr;align-items:stretch;margin-top:20px}
+.card-latest{display:flex;flex-direction:column;min-height:0}
+.latest-wrap{flex:1;min-height:0;overflow:hidden}
+.latest-wrap .table-wrap{overflow:visible}
+.see-all{display:inline-block;margin-top:14px;font-weight:700}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:22px}
 .card h2{margin:0 0 14px;font-size:20px;font-weight:700}
 .metric-label{color:var(--secondary);font-size:14px;font-weight:600}
@@ -136,6 +140,8 @@ select{border:1px solid var(--border);border-radius:var(--pill);padding:10px 14p
   .main{padding:18px 14px 100px}
   .grid-top{grid-template-columns:1fr}
   .grid-main{grid-template-columns:1fr}
+  .latest-wrap{overflow-x:auto}
+  .latest-wrap table{min-width:560px}
   .welcome{font-size:24px}
   .kv{grid-template-columns:110px 1fr}
 }

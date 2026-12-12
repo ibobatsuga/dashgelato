@@ -247,20 +247,44 @@ function viewDashboard() {
         <div class="metric-sub">Dari ${leads().length} lead di pipeline</div></div>
     </div>
     <div class="grid grid-main">
-      <div class="stack">
-        <div class="card"><h2>Lead Terbaru</h2>
-          <div class="filter-row">${filterPills(leadFilter, "lf")}</div>
-          ${leadTable([...list].sort((a, b) => (b.date || "").localeCompare(a.date || "")).slice(0, 10))}
-        </div>
-        <div class="card"><h2>Lead Masuk Bulan Ini</h2>${chart()}</div>
+      <div class="card card-latest"><h2>Lead Terbaru</h2>
+        <div class="filter-row">${filterPills(leadFilter, "lf")}</div>
+        <div class="latest-wrap">${leadTable([...list].sort((a, b) => (b.date || "").localeCompare(a.date || "")).slice(0, 30))}</div>
+        <a href="#" class="see-all" id="lihat-selengkapnya">Lihat selengkapnya</a>
       </div>
       <div class="stack">
+        <div class="card"><h2>Lead Masuk Bulan Ini</h2>${chart()}</div>
         <div class="card"><h2>Kelengkapan Kontak</h2>${rings()}</div>
         <div class="card calendar">${calendar()}</div>
       </div>
     </div>`;
   bindFilter("lf", (v) => { leadFilter = v; });
+  $("#lihat-selengkapnya").addEventListener("click", (e) => {
+    e.preventDefault(); MENU = "leads"; showApp();
+  });
+  fitLatest();
 }
+
+// Lead Terbaru menyesuaikan tinggi kolom sebelah: baris yang tidak muat
+// disembunyikan, jadi kartu mentok bawah tanpa scroll sendiri.
+function fitLatest() {
+  const wrap = $(".latest-wrap");
+  if (!wrap) return;
+  const rows = [...wrap.querySelectorAll("tbody tr")];
+  rows.forEach((r) => { r.style.display = ""; });
+  if (window.innerWidth <= 767) {
+    rows.forEach((r, i) => { if (i >= 5) r.style.display = "none"; });
+    return;
+  }
+  const limit = wrap.getBoundingClientRect().bottom;
+  let cut = false;
+  rows.forEach((r) => {
+    if (cut || r.getBoundingClientRect().bottom > limit + 1) {
+      r.style.display = "none"; cut = true;
+    }
+  });
+}
+window.addEventListener("resize", () => { if (MENU === "dashboard") fitLatest(); });
 
 function viewLeads() {
   const q = leadQuery.toLowerCase();
