@@ -121,6 +121,20 @@ function showApp() {
   $("#app-view").hidden = false;
   $("#welcome").textContent = `Welcome, ${USER.name}`;
   $("#head-date").textContent = `Dashboard AI Agent, ${fmtDate(jakartaToday())}`;
+  const upd = DATA.updatedAt ? new Date(DATA.updatedAt) : null;
+  const updTxt = upd && !isNaN(upd)
+    ? "Data " + (DATA.source === "live" ? "live" : "snapshot") + " · " +
+      upd.toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + " WIB"
+    : "";
+  $("#head-actions").innerHTML =
+    `<span class="head-date">${esc(updTxt)}</span>
+     <button id="refresh-btn" class="btn-primary" type="button" style="padding:10px 18px">Perbarui Data</button>`;
+  $("#refresh-btn").addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true; btn.textContent = "Memperbarui...";
+    try { DATA = await api("/api/data?fresh=1"); showApp(); }
+    catch { btn.disabled = false; btn.textContent = "Perbarui Data"; }
+  });
   $("#rail-menu").innerHTML = MENUS.map(([id, label, ic]) =>
     `<button class="rail-item${id === MENU ? " active" : ""}" data-menu="${id}" type="button">
        <span class="rail-icon">${icon(ic)}</span><span class="rail-label">${label}</span></button>`).join("");
@@ -432,3 +446,15 @@ $("#logout-btn").addEventListener("click", async () => {
 });
 
 boot();
+
+// Auto-refresh tiap 2 menit (server cache 60 detik). Dilewati saat tab
+// tersembunyi, saat menu Instruksi, atau saat user sedang mengetik.
+setInterval(async () => {
+  if (!USER || document.hidden || MENU === "instruksi") return;
+  const tag = (document.activeElement || {}).tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  try {
+    const next = await api("/api/data");
+    if (next.updatedAt !== DATA.updatedAt) { DATA = next; showApp(); }
+  } catch { /* diam: data lama tetap tampil */ }
+}, 120000);

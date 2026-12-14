@@ -6,6 +6,7 @@
 const fs = require("fs");
 const path = require("path");
 const { readSession } = require("./_auth");
+const { liveData } = require("./_sheets");
 
 let cache = null;
 function snapshot() {
@@ -71,9 +72,12 @@ function transform(value, member, key) {
 module.exports = async (req, res) => {
   const user = readSession(req);
   if (!user) return res.status(401).json({ error: "Belum login" });
-  let data;
-  try { data = snapshot(); }
-  catch { return res.status(503).json({ error: "Data belum tersedia" }); }
+  let data = null;
+  try { data = await liveData(req.query && req.query.fresh); } catch { data = null; }
+  if (!data) {
+    try { data = { ...snapshot(), source: "snapshot" }; }
+    catch { return res.status(503).json({ error: "Data belum tersedia" }); }
+  }
   res.setHeader("Cache-Control", "no-store");
   return res.status(200).json(transform(data, user.role === "member", ""));
 };
