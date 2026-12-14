@@ -31,9 +31,7 @@ Data dibaca **live dari Google Sheets** AI S&M Agent dan AI F&B Agent
 `/api/data` di server Vercel:
 
 - Konfigurasi Sheet (ID + gid tab) hanya ada di environment variable
-  `SHEETS_JSON` proyek Vercel. ID tidak boleh masuk repo publik ini:
-  Sheet-nya link-readable, jadi ID di kode = kontak lead terbuka untuk
-  siapa pun yang membaca repo.
+  `SHEETS_JSON` proyek Vercel. ID tidak masuk repo publik ini.
 - Server cache 60 detik; tombol **Perbarui Data** mengambil data terbaru
   saat itu juga; halaman auto-refresh tiap 2 menit.
 - Bila Sheet tidak terjangkau, dashboard memakai `data/snapshot.json`
@@ -41,9 +39,47 @@ Data dibaca **live dari Google Sheets** AI S&M Agent dan AI F&B Agent
   sesekali: hasil baca live ditulis ulang ke `data/snapshot.json`,
   validasi `node scripts/refresh-snapshot.mjs`, deploy ulang menyertakan
   file itu (jangan commit ke GitHub).
-- Catatan keamanan: jalur live ini bergantung pada sharing link Sheet.
-  Bila sharing diperketat, ganti ke service account Google (share Sheet
-  ke email service account, simpan key hanya di env Vercel).
+
+## Service Account Khusus Dashboard
+
+Dashboard bisa membaca Sheet lewat service account Google yang khusus
+untuk dashboard ini, sebagai jalur bacanya sendiri. Sharing Sheet tidak
+diubah: siapa yang sudah punya link tetap bisa membuka link itu seperti
+sebelumnya. Kode sudah siap; begitu env var key terpasang di Vercel,
+`/api/data` otomatis memakai Google Sheets API (scope
+`spreadsheets.readonly` saja). Bila env var belum ada atau API gagal,
+jalur baca yang sekarang tetap jalan sebagai fallback, dashboard tidak
+mati.
+
+Langkah memasangnya (sekali saja, sekitar 10 menit):
+
+1. Buka [Google Cloud Console](https://console.cloud.google.com), buat
+   atau pilih satu project untuk dashboard ini.
+2. Aktifkan **Google Sheets API**: menu APIs & Services → Library →
+   cari "Google Sheets API" → Enable.
+3. Buat service account: APIs & Services → Credentials → Create
+   Credentials → Service account. Beri nama, mis. `dashboard-ai-agent`.
+   Tidak perlu memberi role project apa pun.
+4. Buat key: buka service account itu → tab Keys → Add Key → Create new
+   key → JSON. File key terunduh; simpan baik-baik, jangan dikirim lewat
+   chat dan jangan masuk GitHub.
+5. Catat email service account-nya (bentuknya
+   `dashboard-ai-agent@<project>.iam.gserviceaccount.com`), lalu share
+   folder Drive **EVAN - DIGITAL SALES** dan **FREYA - F&B SALES** ke
+   email itu sebagai **Viewer**. Sharing yang sudah ada tidak diubah.
+6. Pasang key sebagai environment variable di Vercel: proyek dashgelato
+   → Settings → Environment Variables → nama
+   `GOOGLE_SERVICE_ACCOUNT_JSON`, isi seluruh isi file key JSON (boleh
+   apa adanya, boleh base64), environment Production. Lalu redeploy
+   proyeknya supaya env var terbaca.
+7. Verifikasi: buka dashboard, login, klik **Perbarui Data**. Angka lead
+   dan label sinkronisasi terakhir harus tetap tampil seperti sebelumnya.
+   Itu tandanya jalur service account sudah dipakai; sharing Sheet tetap
+   apa adanya, tidak ada langkah lanjutan yang wajib.
+
+Urutan aman: share folder ke email service account dulu, pasang env var,
+redeploy, verifikasi dashboard tetap live. Selama key belum terpasang,
+dashboard berjalan seperti sekarang.
 
 ## Keterbatasan
 

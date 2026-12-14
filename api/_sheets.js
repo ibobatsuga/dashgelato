@@ -6,9 +6,19 @@
 // IDs must never be committed: the repo is public and the sheets are
 // link-readable, so an ID in code would expose lead contacts to anyone.
 //
-// Data is fetched server-side as CSV (CSV export per tab) and cached in memory for 60s;
-// ?fresh=1 bypasses the cache. On any failure the caller falls back to the
-// bundled snapshot, so the dashboard never goes blank.
+// Data is fetched server-side and cached in memory for 60s; ?fresh=1
+// bypasses the cache. On any failure the caller falls back to the bundled
+// snapshot, so the dashboard never goes blank.
+//
+// Preferred reader: Google Sheets API with a service account dedicated to
+// this dashboard. When the GOOGLE_SERVICE_ACCOUNT_JSON env var is set on
+// Vercel (the service account key JSON, raw or base64), sheets are read with
+// a JWT signed by Node's built-in crypto, scope spreadsheets.readonly only.
+// The service account is only the dashboard's reader; the sheets' sharing
+// stays exactly as it is. Without the env var (or if the API read fails),
+// the reader falls back to the CSV export, so the dashboard keeps working
+// either way. The key must only ever live in the Vercel env var, never in
+// this public repo.
 //
 // Counting rule (user decision 14 Dec 2026): totals come ONLY from actual
 // lead rows in lead sheets, 1 row = 1 lead. Claim figures from report or
@@ -37,7 +47,94 @@ function parseCsv(text) {
   return rows;
 }
 
+const crypto = require("crypto");
+
+const b64url = (buf) => Buffer.from(buf).toString("base64url");
+
+// Service account credentials from env only: raw key JSON or base64 of it.
+function serviceAccount() {
+  const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
+  if (!raw) return null;
+  try {
+    const text = raw.trimStart().startsWith("{")
+      ? raw : Buffer.from(raw, "base64").toString("utf8");
+    const key = JSON.parse(text);
+    if (!key.client_email || !key.private_key) return null;
+    return key;
+  } catch { return null; }
+}
+
+let tokenCache = null, tokenExp = 0;
+async function accessToken(key) {
+  if (tokenCache && Date.now() < tokenExp - 60000) return tokenCache;
+  const now = Math.floor(Date.now() / 1000);
+  const header = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claims = b64url(JSON.stringify({
+    iss: key.client_email,
+    scope: "https://www.googleapis.com/auth/spreadsheets.readonly",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: now, exp: now + 3600,
+  }));
+  const signer = crypto.createSign("RSA-SHA256");
+  signer.update(header + "." + claims);
+  const jwt = header + "." + claims + "." +
+    b64url(signer.sign(key.private_key.replace(/\\n/g, "\n")));
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST", signal: ctl.signal,
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+        assertion: jwt,
+      }),
+    });
+    if (!r.ok) throw new Error("token " + r.status);
+    const body = await r.json();
+    tokenCache = body.access_token;
+    tokenExp = Date.now() + (body.expires_in || 3600) * 1000;
+    return tokenCache;
+  } finally { clearTimeout(timer); }
+}
+
+const tabTitles = new Map();
+async function fetchSheetApi(cfg, key) {
+  const token = await accessToken(key);
+  const auth = { Authorization: "Bearer " + token };
+  const get = async (url) => {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 15000);
+    try {
+      const r = await fetch(url, { signal: ctl.signal, headers: auth });
+      if (!r.ok) throw new Error("sheets api " + r.status);
+      return r.json();
+    } finally { clearTimeout(timer); }
+  };
+  // Resolve the configured gid to a tab title (cached per spreadsheet).
+  let tabs = tabTitles.get(cfg.id);
+  if (!tabs) {
+    const meta = await get("https://sheets.googleapis.com/v4/spreadsheets/" +
+      encodeURIComponent(cfg.id) + "?fields=sheets.properties(sheetId,title)");
+    tabs = new Map((meta.sheets || []).map((s) =>
+      [s.properties.sheetId, s.properties.title]));
+    tabTitles.set(cfg.id, tabs);
+  }
+  const title = tabs.get(cfg.gid ?? 0);
+  if (!title) throw new Error("tab gid not found");
+  const range = "'" + title.replace(/'/g, "''") + "'";
+  const body = await get("https://sheets.googleapis.com/v4/spreadsheets/" +
+    encodeURIComponent(cfg.id) + "/values/" + encodeURIComponent(range) +
+    "?majorDimension=ROWS");
+  return (body.values || []).map((row) => row.map((c) => String(c ?? "")));
+}
+
 async function fetchSheet(cfg) {
+  const key = serviceAccount();
+  if (key) {
+    try { return { rows: await fetchSheetApi(cfg, key), reader: "service-account" }; }
+    catch { /* fall through to the CSV export below */ }
+  }
   const url = "https://docs.google.com/spreadsheets/d/" + cfg.id +
     "/export?format=csv&gid=" + encodeURIComponent(cfg.gid ?? 0);
   const ctl = new AbortController();
@@ -47,7 +144,7 @@ async function fetchSheet(cfg) {
     if (!r.ok) throw new Error("sheet fetch " + r.status);
     const text = await r.text();
     if (!text || text.trimStart().startsWith("<")) throw new Error("sheet not csv");
-    return parseCsv(text);
+    return { rows: parseCsv(text), reader: "link" };
   } finally { clearTimeout(timer); }
 }
 
@@ -108,10 +205,12 @@ async function buildLiveData() {
   if (!Array.isArray(configs) || !configs.length) return null;
 
   const results = await Promise.all(configs.map(async (cfg) => {
-    try { return { cfg, rows: await fetchSheet(cfg) }; }
-    catch { return { cfg, rows: null }; }
+    try { const { rows, reader } = await fetchSheet(cfg); return { cfg, rows, reader }; }
+    catch { return { cfg, rows: null, reader: null }; }
   }));
   if (results.every((r) => !r.rows)) return null;
+  const reader = results.some((r) => r.reader === "service-account")
+    ? "service-account" : "link";
 
   const leads = [], reports = [], reference = [];
   for (const { cfg, rows } of results) {
@@ -158,6 +257,7 @@ async function buildLiveData() {
   return {
     updatedAt: new Date().toISOString(),
     source: "live",
+    reader,
     leads, reports, reference,
   };
 }
