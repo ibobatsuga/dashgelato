@@ -123,8 +123,9 @@ function showApp() {
   $("#head-date").textContent = `Dashboard AI Agent, ${fmtDate(jakartaToday())}`;
   const upd = DATA.updatedAt ? new Date(DATA.updatedAt) : null;
   const updTxt = upd && !isNaN(upd)
-    ? "Data " + (DATA.source === "live" ? "live" : "snapshot") + " · " +
-      upd.toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + " WIB"
+    ? "Sinkronisasi terakhir: " +
+      upd.toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + " WIB" +
+      (DATA.source === "live" ? "" : " (snapshot)")
     : "";
   $("#head-actions").innerHTML =
     `<span class="head-date">${esc(updTxt)}</span>

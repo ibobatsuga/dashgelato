@@ -9,6 +9,11 @@
 // Data is fetched server-side as CSV (CSV export per tab) and cached in memory for 60s;
 // ?fresh=1 bypasses the cache. On any failure the caller falls back to the
 // bundled snapshot, so the dashboard never goes blank.
+//
+// Counting rule (user decision 14 Dec 2026): totals come ONLY from actual
+// lead rows in lead sheets, 1 row = 1 lead. Claim figures from report or
+// recap sheets never enter any total; a configured "lead" sheet whose
+// header has no Nama + Tanggal Riset columns is skipped entirely.
 
 function parseCsv(text) {
   const rows = [];
@@ -114,6 +119,9 @@ async function buildLiveData() {
     const hdr = rows[0].map((h) => String(h || "").trim());
     const body = rows.slice(1).filter((r) => r.some((c) => String(c || "").trim()));
     if (cfg.kind === "lead") {
+      const isLeadSheet =
+        findCol(hdr, [/^Nama/i]) >= 0 && findCol(hdr, [/^Tanggal Riset$/i]) >= 0;
+      if (!isLeadSheet) continue;
       for (const row of body) {
         const lead = leadFromRow(cfg.agent, cfg.segment, hdr, row);
         if (lead) leads.push(lead);
@@ -121,6 +129,10 @@ async function buildLiveData() {
     } else if (cfg.kind === "report") {
       for (const row of body) {
         const fields = fieldsFromRow(hdr, row);
+        // Angka klaim laporan tidak ditampilkan sebagai total; total
+        // dashboard hanya dari baris lead terverifikasi.
+        for (const k of Object.keys(fields))
+          if (/lead baru|total lead|pipeline/i.test(k)) delete fields[k];
         const date = (fields["Tanggal"] || "").slice(0, 10);
         if (!date) continue;
         reports.push({
