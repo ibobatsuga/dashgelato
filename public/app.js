@@ -33,7 +33,7 @@ const MENUS = [
 ];
 
 let DATA = null, USER = null, MENU = "dashboard";
-let leadFilter = "all", leadQuery = "", refFilter = "promo";
+let leadFilter = "all", segFilter = "all", leadQuery = "", refFilter = "promo";
 
 async function api(path, opts) {
   const ctl = new AbortController();
@@ -341,15 +341,24 @@ window.addEventListener("resize", () => {
 
 function viewLeads() {
   const q = leadQuery.toLowerCase();
-  let list = leadFilter === "all" ? leads() : byAgent(leadFilter);
+  const agentList = leadFilter === "all" ? leads() : byAgent(leadFilter);
+  const segments = [...new Set(agentList.map((l) => l.segment).filter(Boolean))];
+  if (segFilter !== "all" && !segments.includes(segFilter)) segFilter = "all";
+  let list = segFilter === "all" ? agentList
+    : agentList.filter((l) => l.segment === segFilter);
   if (q) list = list.filter((l) =>
     [l.name, l.pic, l.city, l.segment].join(" ").toLowerCase().includes(q));
+  const segPills = [["all", "Semua Campaign"], ...segments.map((s) => [s, s])]
+    .map(([v, label]) =>
+      `<button class="pill-btn${segFilter === v ? " active" : ""}" data-sf="${esc(v)}" type="button">${esc(label)}</button>`).join("");
   $("#content").innerHTML = `<div class="card"><h2>Leads (${list.length})</h2>
     <div class="filter-row">${filterPills(leadFilter, "lf")}
       <input class="search" id="lead-search" placeholder="Cari nama, PIC, kota" value="${esc(leadQuery)}"></div>
+    <div class="filter-row">${segPills}</div>
     ${leadTable([...list].sort((a, b) => (b.date || "").localeCompare(a.date || "")))}
   </div>`;
-  bindFilter("lf", (v) => { leadFilter = v; });
+  bindFilter("lf", (v) => { leadFilter = v; segFilter = "all"; });
+  bindFilter("sf", (v) => { segFilter = v; });
   $("#lead-search").addEventListener("input", (e) => {
     leadQuery = e.target.value; viewLeads();
     const el = $("#lead-search"); el.focus(); el.setSelectionRange(el.value.length, el.value.length);
